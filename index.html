@@ -1,0 +1,119 @@
+
+<!DOCTYPE html>
+<html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loku | Rezervo bukurinë tënde</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f8f7f4;color:#242424}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px 7%;background:white}
+.logo{font-size:29px;font-weight:800;color:#7254c7}
+header a{color:#7254c7;text-decoration:none;font-weight:bold}
+.hero{padding:65px 7%;background:#eee9ff}
+.hero h1{font-size:clamp(34px,5vw,56px);max-width:650px;margin:0 0 15px}
+.hero p{font-size:17px;line-height:1.6;max-width:580px}
+main{max-width:900px;margin:35px auto;padding:0 18px}
+.card{background:white;border-radius:20px;padding:28px;box-shadow:0 8px 30px #0000000b}
+h2{margin-top:0}
+form{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label{display:block;font-weight:bold;font-size:14px}
+input,select{display:block;width:100%;margin-top:7px;padding:13px;border:1px solid #ddd;border-radius:10px;font-size:15px;background:white}
+.full{grid-column:1/-1}
+button{border:0;border-radius:10px;background:#7254c7;color:white;font-size:16px;font-weight:bold;padding:15px;cursor:pointer}
+button:hover{background:#5d41ad}
+.note{color:#666;font-size:13px;line-height:1.5}
+footer{text-align:center;padding:30px;color:#777}
+@media(max-width:600px){form{grid-template-columns:1fr}.full{grid-column:auto}.hero{padding:45px 7%}.card{padding:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">LOKU.</div>
+  <a href="#rezervo">Rezervo tani ↓</a>
+</header>
+
+<section class="hero">
+  <h1>Koha për pak kujdes për veten.</h1>
+  <p>Gjej shërbimin tënd të bukurisë dhe kërko një rezervim, thjesht dhe shpejt.</p>
+</section>
+
+<main>
+<section class="card" id="rezervo">
+<h2>Rezervo një shërbim</h2>
+<p>Plotëso të dhënat për të dërguar kërkesën tënde.</p>
+
+<form action="rezervo.php" method="POST">
+  <div>
+    <label for="emri">Emri dhe mbiemri</label>
+    <input id="emri" name="emri" required maxlength="100">
+  </div>
+
+  <div>
+    <label for="telefoni">Numri i telefonit</label>
+    <input id="telefoni" name="telefoni" type="tel" required maxlength="30">
+  </div>
+
+  <div>
+    <label for="parukeria">Parukeria</label>
+    <select id="parukeria" name="parukeria_id" required>
+      <option value="">Zgjidh parukerinë</option>
+      <option value="1">Parukeria 1</option>
+    </select>
+    <p class="note">Opsioni i parë funksionon vetëm nëse ekziston parukeria me ID 1 në databazë.</p>
+  </div>
+
+  <div>
+    <label for="sherbimi">Shërbimi</label>
+    <select id="sherbimi" name="sherbimi" required>
+      <option value="">Zgjidh shërbimin</option>
+      <option value="Prerje flokësh">Prerje flokësh</option>
+      <option value="Lyerje flokësh">Lyerje flokësh</option>
+      <option value="Thonj">Thonj</option>
+      <option value="Makeup">Makeup</option>
+      <option value="Stilim flokësh">Stilim flokësh</option>
+    </select>
+  </div>
+
+  <div>
+    <label for="data">Data</label>
+    <input id="data" type="date" name="data" required>
+  </div>
+
+  <div>
+    <label for="ora">Ora</label>
+    <select id="ora" name="ora" required>
+      <option value="">Zgjidh orën</option>
+      <option value="09:00">09:00</option>
+      <option value="10:00">10:00</option>
+      <option value="11:00">11:00</option>
+      <option value="12:00">12:00</option>
+      <option value="13:00">13:00</option>
+      <option value="14:00">14:00</option>
+      <option value="15:00">15:00</option>
+      <option value="16:00">16:00</option>
+      <option value="17:00">17:00</option>
+    </select>
+  </div>
+
+  <button class="full" type="submit">Dërgo kërkesën e rezervimit</button>
+</form>
+
+<p class="note">Ky formular dërgon një kërkesë rezervimi. Nuk garanton që orari është i lirë; parukeria duhet ta konfirmojë.</p>
+</section>
+</main>
+
+<footer>© 2026 Loku · Rezervimet e tua, më thjesht.</footer>
+
+<script>
+const dataInput = document.getElementById("data");
+const sot = new Date();
+const viti = sot.getFullYear();
+const muaji = String(sot.getMonth()+1).padStart(2,"0");
+const dita = String(sot.getDate()).padStart(2,"0");
+dataInput.min = `${viti}-${muaji}-${dita}`;
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "LOKU - Rezervo bukurine tende",
+  "short_name": "LOKU",
+  "description": "Gjej parukerine tende dhe rezervo online ne LOKU.",
+  "lang": "sq-AL",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "icons": [
+    {
+      "src": "/icons/loku-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/loku-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

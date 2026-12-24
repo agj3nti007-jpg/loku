@@ -1,0 +1,26 @@
+Options -Indexes
+
+# The application must be served over HTTPS. Keep FORCE_HTTPS=1 as the PHP-side fallback.
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+# Never serve source, archives, environment files, logs, or VCS metadata.
+<FilesMatch "(^|\.)env|\.log$|\.zip$|\.sql$|\.git|config\.php$|security\.php$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
+
+# Reasonable PHP upload ceilings even though this application currently has no upload route.
+<IfModule mod_php.c>
+    php_value upload_max_filesize 2M
+    php_value post_max_size 3M
+    php_value max_file_uploads 3
+</IfModule>
