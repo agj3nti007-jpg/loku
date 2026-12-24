@@ -1,6 +1,7 @@
 
 <?php
 require_once __DIR__ . "/config.php";
+require_once __DIR__ . "/booking_rules.php";
 
 $gabimi = "";
 $suksesi = "";
@@ -148,6 +149,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
 
     } else {
 
+        $candidateStart = booking_datetime($data, $ora);
+
         /*
          * dita_javes eshte INT:
          * 1 = E hene
@@ -186,7 +189,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
 
         } else {
 
-            $fillimi = strtotime($data . " " . $ora);
+            $fillimi = $candidateStart->getTimestamp();
 
             $mbarimi = $fillimi + ($kohezgjatja * 60);
 
@@ -221,12 +224,15 @@ if (
     $gabimi === ""
 ) {
 
+    $conn->begin_transaction();
+
     $stmt = $conn->prepare(
         "SELECT id
          FROM punetoret
          WHERE parukeria_id = ?
          AND aktive = 1
-         ORDER BY id ASC"
+         ORDER BY id ASC
+         FOR UPDATE"
     );
 
     $stmt->bind_param("i", $parukeria_id);
@@ -243,13 +249,12 @@ if (
         $idPunetore = (int)$punetore["id"];
 
         $stmt = $conn->prepare(
-            "SELECT
-                r.ora_rezervimit,
-                COALESCE(s.kohezgjatja_minuta, 30) AS minuta
+                "SELECT
+                    r.ora_rezervimit,
+                    r.data_rezervimit,
+                    COALESCE(r.kohezgjatja_minuta, s.kohezgjatja_minuta, 30) AS minuta
              FROM rezervimet r
-             LEFT JOIN sherbimet s
-               ON s.parukeria_id = r.parukeria_id
-              AND s.emri = r.sherbimi
+                 LEFT JOIN sherbimet s ON s.id = r.sherbimi_id
              WHERE r.parukeria_id = ?
                AND r.punetore_id = ?
                AND r.data_rezervimit = ?
@@ -273,17 +278,17 @@ if (
 
         foreach ($rezervimet as $rez) {
 
-            $fillimEkzistues = strtotime(
-                $data . " " . $rez["ora_rezervimit"]
+            $existingStart = booking_datetime(
+                (string) $rez["data_rezervimit"],
+                substr((string) $rez["ora_rezervimit"], 0, 5)
             );
 
-            $fundEkzistues = $fillimEkzistues +
-                ((int)$rez["minuta"] * 60);
-
-            if (
-                $fillimi < $fundEkzistues &&
-                $mbarimi > $fillimEkzistues
-            ) {
+            if (booking_intervals_overlap(
+                $candidateStart,
+                $kohezgjatja,
+                $existingStart,
+                (int) $rez["minuta"]
+            )) {
                 $iLire = false;
                 break;
             }
@@ -298,6 +303,7 @@ if (
     if (!$punetore_id) {
 
         $gabimi = "Nuk ka punonjës të lirë në këtë orar. Provo një orë tjetër.";
+        $conn->rollback();
 
     } else {
 
@@ -310,21 +316,29 @@ if (
                 (
                     emri_klientit,
                     telefoni,
+                    sherbimi_id,
                     sherbimi,
+                    cmimi,
+                    kohezgjatja_minuta,
                     data_rezervimit,
                     ora_rezervimit,
                     parukeria_id,
                     statusi,
                     punetore_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
 
+            $cmimi = (float) $sherbimi["cmimi"];
+
             $stmt->bind_param(
-                "sssssisi",
+                "ssisdissisi",
                 $emri,
                 $telefoni,
+                $sherbimi_id,
                 $sherbimi_emri,
+                $cmimi,
+                $kohezgjatja,
                 $data,
                 $ora,
                 $parukeria_id,
@@ -335,15 +349,19 @@ if (
             if ($stmt->execute()) {
 
                 $suksesi = "Rezervimi u krye me sukses! Parukeria do të shqyrtojë kërkesën tënde.";
+                $conn->commit();
 
             } else {
 
                 $gabimi = "Rezervimi nuk u ruajt. Provo përsëri.";
+                $conn->rollback();
             }
 
             $stmt->close();
 
-        } catch (mysqli_sql_exception $e) {
+        } catch (Throwable $e) {
+
+            $conn->rollback();
 
             $gabimi = "Ndodhi një gabim gjatë ruajtjes së rezervimit.";
         }

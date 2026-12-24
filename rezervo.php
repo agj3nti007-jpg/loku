@@ -1,6 +1,7 @@
 
 <?php
 require_once __DIR__ . "/config.php";
+require_once __DIR__ . "/booking_rules.php";
 
 $gabimi = "";
 $suksesi = "";
@@ -100,6 +101,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
         $gabimi = "Zgjidh një datë të vlefshme në të ardhmen.";
     } else {
 
+        $candidateStart = booking_datetime($data, $ora);
         $dita = (int)date("N", strtotime($data));
 
         $ditet = [
@@ -150,7 +152,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
             $gabimi = "Parukeria është pushim në këtë ditë.";
         } else {
 
-            $fillimi = strtotime($data . " " . $ora);
+            $fillimi = $candidateStart->getTimestamp();
             $mbarimi = $fillimi + ($kohezgjatja * 60);
             $hapja = strtotime($data . " " . $orari["ora_hapjes"]);
             $mbyllja = strtotime($data . " " . $orari["ora_mbylljes"]);
@@ -164,12 +166,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
 
         /* Gjej një punonjës aktiv dhe të lirë */
         if ($gabimi === "") {
+            $conn->begin_transaction();
 
             $stmt = $conn->prepare(
                 "SELECT id
                  FROM punetoret
                  WHERE parukeria_id = ? AND aktive = 1
-                 ORDER BY id ASC"
+                 ORDER BY id ASC
+                 FOR UPDATE"
             );
             $stmt->bind_param("i", $parukeria_id);
             $stmt->execute();
@@ -182,12 +186,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
                 $idPunetore = (int)$punetore["id"];
 
                 $stmt = $conn->prepare(
-                    "SELECT r.ora_rezervimit,
-                            COALESCE(s.kohezgjatja_minuta, 30) AS minuta
+                    "SELECT r.ora_rezervimit, r.data_rezervimit,
+                            COALESCE(r.kohezgjatja_minuta, s.kohezgjatja_minuta, 30) AS minuta
                      FROM rezervimet r
-                     LEFT JOIN sherbimet s
-                       ON s.parukeria_id = r.parukeria_id
-                      AND s.emri = r.sherbimi
+                     LEFT JOIN sherbimet s ON s.id = r.sherbimi_id
                      WHERE r.parukeria_id = ?
                        AND r.punetore_id = ?
                        AND r.data_rezervimit = ?
@@ -202,11 +204,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
                 $iLire = true;
 
                 foreach ($rezervimetEkzistuese as $rez) {
-                    $fillimEkzistues = strtotime($data . " " . $rez["ora_rezervimit"]);
-                    $fundEkzistues = $fillimEkzistues +
-                        ((int)$rez["minuta"] * 60);
+                    $existingStart = booking_datetime(
+                        (string) $rez["data_rezervimit"],
+                        substr((string) $rez["ora_rezervimit"], 0, 5)
+                    );
 
-                    if ($fillimi < $fundEkzistues && $mbarimi > $fillimEkzistues) {
+                    if (booking_intervals_overlap(
+                        $candidateStart,
+                        $kohezgjatja,
+                        $existingStart,
+                        (int) $rez["minuta"]
+                    )) {
                         $iLire = false;
                         break;
                     }
@@ -220,24 +228,30 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
 
             if (!$punetore_id) {
                 $gabimi = "Nuk ka punonjës të lirë në këtë orar. Provo një orë tjetër.";
+                $conn->rollback();
             } else {
 
                 try {
                     $statusi = "Ne pritje";
+                    $cmimi = (float) $sherbimi["cmimi"];
 
                     $stmt = $conn->prepare(
                         "INSERT INTO rezervimet
-                         (emri_klientit, telefoni, sherbimi,
+                         (emri_klientit, telefoni, sherbimi_id, sherbimi, cmimi,
+                          kohezgjatja_minuta,
                           data_rezervimit, ora_rezervimit,
                           parukeria_id, statusi, punetore_id)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                     );
 
                     $stmt->bind_param(
-                        "sssssisi",
+                        "ssisdissisi",
                         $emri,
                         $telefoni,
+                        $sherbimi_id,
                         $sherbimi_emri,
+                        $cmimi,
+                        $kohezgjatja,
                         $data,
                         $ora,
                         $parukeria_id,
@@ -247,13 +261,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $gabimi === "") {
 
                     if ($stmt->execute()) {
                         $suksesi = "Rezervimi u krye me sukses! Parukeria do të shqyrtojë kërkesën tënde.";
+                        $conn->commit();
                     } else {
                         $gabimi = "Rezervimi nuk u ruajt. Provo përsëri.";
+                        $conn->rollback();
                     }
 
                     $stmt->close();
 
-                } catch (mysqli_sql_exception $e) {
+                } catch (Throwable $e) {
+                    $conn->rollback();
                     $gabimi = "Ndodhi një gabim gjatë rezervimit. Provo përsëri.";
                 }
             }

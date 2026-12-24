@@ -68,6 +68,7 @@ function fail_closed(string $message = 'Shërbimi nuk është i disponueshëm.')
 
 /* Production diagnostics: never send stack traces or configuration to users. */
 $isProduction = strtolower((string) env_value('APP_ENV', 'production')) === 'production';
+date_default_timezone_set((string) env_value('APP_TIMEZONE', 'Europe/Tirane'));
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
 ini_set('log_errors', '1');

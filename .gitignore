@@ -4,4 +4,5 @@
 storage/*.log
 storage/rate-limits/
 work/
+tests/tmp-storage/
 *.zip

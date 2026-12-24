@@ -1,0 +1,50 @@
+name: LOKU CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  php-and-database:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: loku
+          MYSQL_USER: loku_app
+          MYSQL_PASSWORD: loku_test_password
+          MYSQL_ROOT_PASSWORD: loku_root_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uloku_app -ploku_test_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mysqli
+      - name: Initialize schema
+        env:
+          MYSQL_PWD: loku_test_password
+        run: mysql --protocol=tcp -h 127.0.0.1 -u loku_app loku < database/schema.sql
+      - name: Lint PHP
+        run: find . -path './work' -prune -o -path './storage' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Booking rules test
+        run: php tests/booking_rules_test.php
+      - name: Database integrity test
+        env:
+          FORCE_HTTPS: '0'
+          APP_ENV: testing
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_NAME: loku
+          DB_USER: loku_app
+          DB_PASS: loku_test_password
+          DB_SSL: '0'
+        run: php tests/database_smoke.php

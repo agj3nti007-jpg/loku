@@ -25,7 +25,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     p.emri AS parukeria
              FROM parukeri_users pu
              INNER JOIN parukerite p ON p.id = pu.parukeria_id
-             WHERE pu.username = ?
+             WHERE pu.username = ? AND pu.active = 1
              LIMIT 1"
         );
 
